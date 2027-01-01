@@ -7,8 +7,15 @@ const taskRoutes = require('./routes/taskRoutes');
 
 const app = express();
 
-// CORS for the React frontend
-app.use(cors({ origin: 'http://localhost:5173' }));
+// CORS for local development and the deployed React frontend
+app.use(
+  cors({
+    origin: [
+      'http://localhost:5173',
+      'https://frigga-task-manager.vercel.app',
+    ],
+  }),
+);
 
 // Parse JSON request bodies
 app.use(express.json());
