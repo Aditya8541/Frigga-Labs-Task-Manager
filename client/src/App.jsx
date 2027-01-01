@@ -6,7 +6,6 @@ const API_BASE_URL = (
 ).replace(/\/+$/, '')
 const PRIORITIES = ['Low', 'Medium', 'High']
 const FILTERS = ['All', 'Pending', 'Completed']
-const EMPTY_FORM = { title: '', description: '', priority: 'Medium' }
 
 async function request(path, options = {}) {
   let response
@@ -37,6 +36,14 @@ async function request(path, options = {}) {
 
   if (response.status === 204) return null
   return response.json()
+}
+
+async function fetchTasks() {
+  const data = await request('/tasks')
+  if (!Array.isArray(data)) {
+    throw new Error('The server returned an unexpected task list.')
+  }
+  return data
 }
 
 function TaskForm({ task, onCancel, onSave, saving }) {
@@ -232,14 +239,8 @@ function App() {
   const [busyTaskId, setBusyTaskId] = useState('')
 
   const loadTasks = useCallback(async () => {
-    setLoading(true)
-    setLoadError('')
     try {
-      const data = await request('/tasks')
-      if (!Array.isArray(data)) {
-        throw new Error('The server returned an unexpected task list.')
-      }
-      setTasks(data)
+      setTasks(await fetchTasks())
     } catch (error) {
       setLoadError(error.message)
     } finally {
@@ -247,9 +248,28 @@ function App() {
     }
   }, [])
 
-  useEffect(() => {
+  function retryLoadTasks() {
+    setLoading(true)
+    setLoadError('')
     loadTasks()
-  }, [loadTasks])
+  }
+
+  useEffect(() => {
+    let active = true
+    fetchTasks()
+      .then((data) => {
+        if (active) setTasks(data)
+      })
+      .catch((error) => {
+        if (active) setLoadError(error.message)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     if (!notice) return undefined
@@ -438,7 +458,7 @@ function App() {
                 <span className="state-symbol" aria-hidden="true">!</span>
                 <h3>We couldn’t load your tasks</h3>
                 <p>{loadError}</p>
-                <button type="button" className="button button-quiet" onClick={loadTasks}>
+                <button type="button" className="button button-quiet" onClick={retryLoadTasks}>
                   Try again
                 </button>
               </div>
